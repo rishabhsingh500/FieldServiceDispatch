@@ -89,10 +89,6 @@ export function jobService(db) {
     } else reject(404,'Unknown action.');
   }
   return {
-    list(user,archived) {
-      if (user.role==='technician') return db.all('SELECT j.* FROM jobs j JOIN assignments a ON j.id=a.job WHERE tech=? AND archived=? ORDER BY start,id',user.id,archived);
-      return db.all('SELECT * FROM jobs WHERE archived=? ORDER BY start,id',archived);
-    },
     create(user,b) { dispatcher(user); return db.write(()=>{
       const id = Number(db.run('INSERT INTO jobs(customer,address,description,priority,start,duration) VALUES(?,?,?,?,?,?)',...fields(b)).lastInsertRowid);
       log(id,user,'Job created'); return {id};

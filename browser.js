@@ -1,7 +1,7 @@
 const app=document.querySelector('#app');
 const error=document.querySelector('#error');
 const account=document.querySelector('#account');
-let user, selected, archived=false;
+let user, selected, archived=false, filters={}, page=1;
 const escapeHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const e=escapeHTML;
 const local=ms=>new Date(ms+19800000).toISOString().slice(0,16);
@@ -35,12 +35,39 @@ function loginView() {
   app.innerHTML='<section class="login"><h1>Sign in</h1>'+form('login',field('Email','email','email')+field('Password','password','password'),'Sign in')+'</section>';
 }
 function schedule(j) { return local(j.start).replace('T',' ')+' IST · '+j.duration+' min'; }
+function options(items,value) {
+  return items.map(([key,label])=>'<option value="'+e(key)+'" '+(String(key)===String(value)?'selected':'')+'>'+e(label)+'</option>').join('');
+}
+function select(label,name,items,value) {
+  return '<label>'+label+'<select name="'+name+'">'+options(items,value)+'</select></label>';
+}
+function jobCard(j) {
+  return '<button class="job" data-act="open" data-id="'+j.id+'"><strong>'+e(j.customer)+'</strong> · '+e(j.status)+
+    (j.archived?' · Archived':'')+(j.late?' · <strong>Late</strong>':'')+
+    '<br><small>'+e(j.address)+' · '+schedule(j)+' · '+e(j.priority)+'</small></button>';
+}
 async function listView() {
-  const jobs=await api('jobs?archived='+Number(archived));
+  const query=new URLSearchParams({...filters,page});
+  if (dispatcher()) query.set('archived',Number(archived));
+  const [{rows,total,page:current,pages},techs]=await Promise.all([
+    api('jobs?'+query),dispatcher()?api('technicians'):[]
+  ]);
+  page=current;
+  const techOptions=techs.map(t=>[t.id,t.name]);
+  const states=['Unassigned','Assigned','En Route','On Site','Completed'].map(status=>[status,status]);
+  const filterForm=form('filter',
+    '<label>Customer or address<input name="q" type="search" value="'+e(filters.q)+'"></label>'+
+    select('Status','status',[['','All statuses'],...states],filters.status||'')+
+    (dispatcher()?select('Technician','tech',[['','All technicians'],...techOptions],filters.tech||''):'')+
+    '<label>Scheduled date<input type="date" name="date" value="'+e(filters.date)+'"></label>'+
+    select('Sort by','sort',[['date','Scheduled date'],['priority','Priority'],['status','Status']],filters.sort||'date'),'Apply filters');
   app.innerHTML='<h1>'+(archived?'Archived jobs':dispatcher()?'Dispatch queue':'My jobs')+'</h1>'+
-    button('toggle',archived?'Show active jobs':'Show archived jobs')+
+    (dispatcher()?button('toggle',archived?'Show active jobs':'Show archived jobs'):'')+
     (dispatcher()&&!archived?'<section><details><summary>Create job</summary>'+jobForm()+'</details></section>':'')+
-    '<section class="list">'+(jobs.map(j=>'<button class="job" data-act="open" data-id="'+j.id+'"><strong>'+e(j.customer)+'</strong> · '+e(j.status)+'<br><small>'+e(j.address)+' · '+schedule(j)+'</small></button>').join('')||'No jobs here yet.')+'</section>';
+    '<section><h2>Find jobs</h2>'+filterForm+'</section>'+
+    '<section class="list"><p>'+total+' '+(total===1?'match':'matches')+' · Page '+page+' of '+pages+'</p>'+
+    (rows.map(jobCard).join('')||'<p>No jobs match.</p>')+
+    '<div class="row">'+(page>1?button('page','Previous',page-1):'')+(page<pages?button('page','Next',page+1):'')+'</div></section>';
 }
 async function detailView() {
   const j=await api('jobs/'+selected);
@@ -68,10 +95,12 @@ async function perform(action,b={}) {
   error.hidden=true;
   switch(action) {
     case 'login': await api('login',b); user=await api('me'); break;
-    case 'logout': await api('logout',{}); user=null; selected=null; archived=false; break;
+    case 'logout': await api('logout',{}); user=null; selected=null; archived=false; filters={}; page=1; break;
     case 'open': selected=b.id; break;
     case 'back': selected=null; break;
-    case 'toggle': archived=!archived; break;
+    case 'toggle': archived=!archived; page=1; break;
+    case 'filter': filters=b; page=1; break;
+    case 'page': page=Number(b.id); break;
     case 'create': selected=(await api('jobs',b)).id; break;
     default:
       await api('jobs/'+selected+'/'+action,b);

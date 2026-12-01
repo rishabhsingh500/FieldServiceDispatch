@@ -3,6 +3,7 @@ import { readFileSync, mkdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { openStore, reject } from './store.js';
 import { jobService } from './jobs.js';
+import { queueJobs } from './queue.js';
 
 const path = process.env.DB_FILE || resolve('data/dispatch.sqlite');
 mkdirSync(dirname(path), {recursive:true});
@@ -51,7 +52,7 @@ async function handle(req,res) {
   if (post && match?.[2]) { jobs.act(user,Number(match[1]),match[2],b); return {}; }
   if (req.method==='GET') {
     if (route==='/api/me') return user;
-    if (route==='/api/jobs') return jobs.list(user,Number(url.searchParams.get('archived')==='1'));
+    if (route==='/api/jobs') return queueJobs(db,user,url.searchParams);
     if (route==='/api/technicians') return jobs.technicians(user);
     if (match && !match[2]) return jobs.detail(user,Number(match[1]));
   }

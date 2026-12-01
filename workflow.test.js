@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openStore } from './store.js';
 import { jobService } from './jobs.js';
+import { queueJobs } from './queue.js';
 
 test('dispatcher schedules visits and assigned technician completes one', t=>{
   const db=openStore(':memory:');
@@ -20,11 +21,14 @@ test('dispatcher schedules visits and assigned technician completes one', t=>{
   assert.throws(()=>assign(second,asha),/already booked/);
   assert.throws(()=>jobs.detail(ravi,first),/unavailable/);
   assert.throws(()=>jobs.act(asha,first,'archive',{}),/Dispatcher/);
-  assert.equal(jobs.list(asha,0).length,1);
+  assert.equal(queueJobs(db,asha,new URLSearchParams('archived=0')).total,1);
   assign(first,ravi);
+  assert.equal(queueJobs(db,ravi,new URLSearchParams()).total,1);
+  assert.equal(queueJobs(db,dispatch,new URLSearchParams('q=site&status=Assigned&tech='+ravi.id+'&date='+b.date)).total,1);
+  assert.equal(queueJobs(db,dispatch,new URLSearchParams('q=missing')).total,0);
   jobs.act(dispatch,first,'remove',{tech:ravi.id});
   jobs.act(dispatch,first,'archive',{});
-  assert.equal(jobs.list(asha,0).length,0);
+  assert.equal(queueJobs(db,asha,new URLSearchParams('archived=0')).total,0);
   assign(second,asha);
   assert.throws(()=>jobs.act(dispatch,first,'restore',{}),/already booked/);
   jobs.act(dispatch,second,'edit',{...b,time:'10:00'});
@@ -45,6 +49,13 @@ test('dispatcher schedules visits and assigned technician completes one', t=>{
   assert.ok(detail.history.some(h=>h.message.includes('Valve replaced') && h.message.includes('1 × Valve')));
   assert.throws(()=>db.run('DELETE FROM history'),/permanent/);
   assert.throws(()=>db.run("UPDATE history SET message='changed'"),/permanent/);
+  for (let i=0;i<10;i++) jobs.create(dispatch,{...b,priority:'Low'});
+  const firstPage=queueJobs(db,dispatch,new URLSearchParams('sort=priority&page=1'));
+  assert.equal(firstPage.total,12);
+  assert.equal(firstPage.rows[0].priority,'Normal');
+  const secondPage=queueJobs(db,dispatch,new URLSearchParams('sort=priority&page=2'));
+  assert.equal(secondPage.rows.length,2);
+  assert.ok(secondPage.rows.every(row=>row.priority==='Low'));
   const token=db.login('dispatch@demo.test','test-only');
   db.logout(token); assert.equal(db.session(token),undefined);
 });

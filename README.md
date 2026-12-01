@@ -1,6 +1,6 @@
 # Field Service Dispatch
 
-Initial checkpoint for the first four assignment requirements. It covers account roles, job creation and scheduling, parts used, and the lifecycle from Unassigned to Completed. Technician assignments, booking checks and job history support that workflow.
+Checkpoint for the first six assignment requirements. It covers account roles, job creation and scheduling, parts used, and the lifecycle from Unassigned to Completed. Dispatchers can assign multiple technicians without overlapping bookings. Technicians have a My Jobs view. The server supports customer and address search, status, technician and date filters, sorting and pagination.
 
 ## Run locally
 
