@@ -59,3 +59,4 @@ test('HTTP handler serves UI, authenticates cookies and restricts job routes',as
   assert.equal((await request('/api/logout',{},cookie)).status,200);
   assert.equal((await request('/api/jobs',null,cookie)).status,401);
 });
+
