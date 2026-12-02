@@ -34,6 +34,20 @@ export function openStore(path) {
     try { const result = fn(); db.exec('COMMIT'); return result; }
     catch (err) { db.exec('ROLLBACK'); throw err; }
   }
+  write(() => {
+    const columns = all('PRAGMA table_info(jobs)').map(column => column.name);
+    if (!columns.includes('completed_at')) db.exec(`
+      ALTER TABLE jobs ADD COLUMN completed_at INTEGER;
+      UPDATE jobs SET completed_at = (
+        SELECT unixepoch(at) * 1000 FROM history
+        WHERE history.job=jobs.id AND message='On Site → Completed' ORDER BY id DESC LIMIT 1
+      ) WHERE status='Completed';
+    `);
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS jobs_start ON jobs(start);
+      CREATE INDEX IF NOT EXISTS jobs_completed ON jobs(completed_at);
+    `);
+  });
   function seed(password) {
     if (!password) reject(400, 'Set DEMO_PASSWORD to create demo accounts.');
     write(() => {

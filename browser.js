@@ -1,7 +1,10 @@
 const app=document.querySelector('#app');
 const error=document.querySelector('#error');
 const account=document.querySelector('#account');
-let user, selected, archived=false, filters={}, page=1;
+const navigation=document.querySelector('#navigation');
+let user, selected, archived=false, view='jobs', filters={}, page=1;
+let batchResults=[];
+const selectedJobs=new Map();
 const escapeHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const e=escapeHTML;
 const local=ms=>new Date(ms+19800000).toISOString().slice(0,16);
@@ -32,6 +35,7 @@ function jobForm(j={}) {
 }
 function loginView() {
   account.textContent='';
+  navigation.innerHTML='';
   app.innerHTML='<section class="login"><h1>Sign in</h1>'+form('login',field('Email','email','email')+field('Password','password','password'),'Sign in')+'</section>';
 }
 function schedule(j) { return local(j.start).replace('T',' ')+' IST · '+j.duration+' min'; }
@@ -42,9 +46,11 @@ function select(label,name,items,value) {
   return '<label>'+label+'<select name="'+name+'">'+options(items,value)+'</select></label>';
 }
 function jobCard(j) {
-  return '<button class="job" data-act="open" data-id="'+j.id+'"><strong>'+e(j.customer)+'</strong> · '+e(j.status)+
-    (j.archived?' · Archived':'')+(j.late?' · <strong>Late</strong>':'')+
-    '<br><small>'+e(j.address)+' · '+schedule(j)+' · '+e(j.priority)+'</small></button>';
+  const eligible=dispatcher() && !archived && j.status==='Unassigned';
+  const date=local(j.start).slice(0,10);
+  return '<div class="job-row">'+(eligible?'<label class="check"><input type="checkbox" data-job="'+j.id+'" data-date="'+date+'" aria-label="Select job '+j.id+'" '+(selectedJobs.has(j.id)?'checked':'')+'></label>':'')+
+    '<button class="job" data-act="open" data-id="'+j.id+'"><strong>'+e(j.customer)+'</strong> · '+e(j.status)+(j.archived?' · Archived':'')+(j.late?' · <span class="late">Late</span>':'')+
+    '<br><small>'+e(j.address)+' · '+schedule(j)+' · '+e(j.priority)+'</small></button></div>';
 }
 async function listView() {
   const query=new URLSearchParams({...filters,page});
@@ -55,6 +61,8 @@ async function listView() {
   page=current;
   const techOptions=techs.map(t=>[t.id,t.name]);
   const states=['Unassigned','Assigned','En Route','On Site','Completed'].map(status=>[status,status]);
+  const today=local(Date.now()).slice(0,10);
+  const date=selectedJobs.values().next().value || filters.date || today;
   const filterForm=form('filter',
     '<label>Customer or address<input name="q" type="search" value="'+e(filters.q)+'"></label>'+
     select('Status','status',[['','All statuses'],...states],filters.status||'')+
@@ -67,7 +75,20 @@ async function listView() {
     '<section><h2>Find jobs</h2>'+filterForm+'</section>'+
     '<section class="list"><p>'+total+' '+(total===1?'match':'matches')+' · Page '+page+' of '+pages+'</p>'+
     (rows.map(jobCard).join('')||'<p>No jobs match.</p>')+
-    '<div class="row">'+(page>1?button('page','Previous',page-1):'')+(page<pages?button('page','Next',page+1):'')+'</div></section>';
+    '<div class="row">'+(page>1?button('page','Previous',page-1):'')+(page<pages?button('page','Next',page+1):'')+'</div></section>'+
+    (dispatcher()&&!archived?'<div class="split"><section><h2>Bulk assignment</h2><p id="selection" aria-live="polite">'+selectedJobs.size+' selected</p>'+
+    form('bulk',field('Scheduled day','date','date',date)+select('Technician','tech',techOptions,techOptions[0]?.[0]),'Assign selected jobs')+
+    (batchResults.length?'<ul>'+batchResults.map(r=>'<li>Job #'+r.id+' · '+(r.ok?'Assigned':e(r.reason))+'</li>').join('')+'</ul>':'')+
+    '</section><section><h2>Daily dispatch sheet</h2><form action="/api/export" method="get">'+field('Scheduled day','date','date',filters.date||today)+'<button>Download CSV</button></form></section></div>':'');
+}
+async function dashboardView() {
+  const {counts,statuses,technicians,days}=await api('dashboard');
+  const stats=[['Scheduled today',counts.scheduled],['Completed today',counts.completed],['Running late',counts.late],['Unassigned',counts.unassigned]];
+  const breakdown=rows=>'<ul>'+rows.map(row=>'<li>'+e(row.name)+' · '+row.total+'</li>').join('')+'</ul>';
+  const max=Math.max(1,...days.map(day=>day.total));
+  app.innerHTML='<h1>Dashboard</h1><div class="stats">'+stats.map(([name,total])=>'<article><p>'+name+'</p><strong>'+total+'</strong></article>').join('')+'</div>'+
+    '<div class="split"><section><h2>By status</h2>'+breakdown(statuses)+'</section><section><h2>By technician</h2>'+breakdown(technicians)+'</section></div>'+
+    '<section><h2>Completions in the last 14 days</h2><div class="chart">'+days.map(d=>'<div><time datetime="'+e(d.date)+'">'+e(d.date.slice(5))+'</time><meter min="0" max="'+max+'" value="'+d.total+'" aria-label="'+e(d.date)+' completions"></meter><span>'+d.total+'</span></div>').join('')+'</div></section>';
 }
 async function detailView() {
   const j=await api('jobs/'+selected);
@@ -89,18 +110,34 @@ async function detailView() {
 async function render() {
   if (!user) return loginView();
   account.innerHTML=e(user.name)+' '+button('logout','Sign out');
-  if (selected) await detailView(); else await listView();
+  navigation.innerHTML=dispatcher()?button('view','Dashboard','dashboard')+button('view','Dispatch queue','jobs'):'';
+  if (selected) return detailView();
+  if (view==='dashboard') return dashboardView();
+  return listView();
 }
 async function perform(action,b={}) {
   error.hidden=true;
   switch(action) {
-    case 'login': await api('login',b); user=await api('me'); break;
-    case 'logout': await api('logout',{}); user=null; selected=null; archived=false; filters={}; page=1; break;
+    case 'login':
+      await api('login',b);
+      user=await api('me');
+      view=dispatcher()?'dashboard':'jobs';
+      break;
+    case 'logout':
+      await api('logout',{});
+      user=null; selected=null; archived=false; filters={}; page=1; batchResults=[];
+      selectedJobs.clear();
+      break;
+    case 'view': view=b.id; selected=null; break;
     case 'open': selected=b.id; break;
     case 'back': selected=null; break;
-    case 'toggle': archived=!archived; page=1; break;
-    case 'filter': filters=b; page=1; break;
+    case 'toggle': archived=!archived; page=1; selectedJobs.clear(); batchResults=[]; break;
+    case 'filter': filters=b; page=1; selectedJobs.clear(); batchResults=[]; break;
     case 'page': page=Number(b.id); break;
+    case 'bulk':
+      batchResults=await api('bulk-assign',{date:b.date,tech:b.tech,ids:[...selectedJobs.keys()]});
+      selectedJobs.clear();
+      break;
     case 'create': selected=(await api('jobs',b)).id; break;
     default:
       await api('jobs/'+selected+'/'+action,b);
@@ -126,4 +163,20 @@ document.addEventListener('click',ev=>{
   btn.disabled=true;
   perform(btn.dataset.act,{id:btn.dataset.id,tech:Number(btn.dataset.id)}).catch(showError).finally(()=>btn.disabled=false);
 });
-api('me').then(u=>{user=u;return render();}).catch(err=>{loginView();if(err.status!==401)showError(err);});
+document.addEventListener('change',ev=>{
+  const input=ev.target;
+  if (!input.matches('input[data-job]')) return;
+  const date=input.dataset.date;
+  const selectedDate=selectedJobs.values().next().value;
+  const id=Number(input.dataset.job);
+  if (input.checked && selectedDate && selectedDate!==date) {
+    input.checked=false;
+    return showError(new Error('Select jobs scheduled on the same day.'));
+  }
+  error.hidden=true;
+  if (input.checked) selectedJobs.set(id,date);
+  else selectedJobs.delete(id);
+  document.querySelector('#selection').textContent=selectedJobs.size+' selected';
+  if (selectedJobs.size) document.querySelector('form[data-action="bulk"] input[name="date"]').value=date;
+});
+api('me').then(u=>{user=u;view=dispatcher()?'dashboard':'jobs';return render();}).catch(err=>{loginView();if(err.status!==401)showError(err);});

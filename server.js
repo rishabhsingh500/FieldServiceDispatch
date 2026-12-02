@@ -3,13 +3,16 @@ import { readFileSync, mkdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { openStore, reject } from './store.js';
 import { jobService } from './jobs.js';
-import { queueJobs } from './queue.js';
+import { dispatchService } from './queue.js';
+import { seedDemo } from './demo.js';
 
 const path = process.env.DB_FILE || resolve('data/dispatch.sqlite');
 mkdirSync(dirname(path), {recursive:true});
 const db = openStore(path);
 if (!db.one('SELECT id FROM users LIMIT 1')) db.seed(process.env.DEMO_PASSWORD);
 const jobs = jobService(db);
+if (process.env.SEED_DEMO==='1' && !db.one('SELECT id FROM jobs LIMIT 1')) seedDemo(db,jobs);
+const dispatch = dispatchService(db);
 const assets = new Map([['/',['index.html','text/html']],['/app.js',['browser.js','text/javascript']],['/style.css',['style.css','text/css']]]);
 async function body(req) {
   if (!req.headers['content-type']?.startsWith('application/json')) reject(415,'Send JSON.');
@@ -47,12 +50,23 @@ async function handle(req,res) {
   if (post && route==='/api/logout') {
     db.logout(token); res.setHeader('Set-Cookie','session=; Max-Age=0'+cookie); return {};
   }
+  const dispatchRoute = ['/api/bulk-assign','/api/dashboard','/api/export'].includes(route);
+  if (dispatchRoute && user.role!=='dispatcher') reject(403,'Dispatcher access required.');
+  if (req.method==='GET' && route==='/api/dashboard') return dispatch.dashboard();
+  if (post && route==='/api/bulk-assign') return jobs.bulkAssign(user,b);
+  if (req.method==='GET' && route==='/api/export') {
+    const date=url.searchParams.get('date');
+    const csv=dispatch.sheet(date);
+    res.setHeader('Content-Type','text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition','attachment; filename="dispatch-'+date+'.csv"');
+    return res.end(csv);
+  }
   if (route==='/api/jobs' && post) return jobs.create(user,b);
   const match=route.match(/^\/api\/jobs\/(\d+)(?:\/([a-z]+))?$/);
   if (post && match?.[2]) { jobs.act(user,Number(match[1]),match[2],b); return {}; }
   if (req.method==='GET') {
     if (route==='/api/me') return user;
-    if (route==='/api/jobs') return queueJobs(db,user,url.searchParams);
+    if (route==='/api/jobs') return dispatch.queue(user,url.searchParams);
     if (route==='/api/technicians') return jobs.technicians(user);
     if (match && !match[2]) return jobs.detail(user,Number(match[1]));
   }

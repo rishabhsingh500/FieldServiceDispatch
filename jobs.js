@@ -1,5 +1,5 @@
 import { reject } from './store.js';
-import { isLate } from './schedule.js';
+import { dayStart, isLate } from './schedule.js';
 
 function required(value, label) {
   if (typeof value !== 'string' || !value.trim()) reject(400, label+' is required.');
@@ -33,7 +33,7 @@ export function jobService(db) {
     if (hit) reject(409,'Technician already booked on job #'+hit.id+'.');
   }
   function change(job,user,next) {
-    db.run('UPDATE jobs SET status=? WHERE id=?',next,job.id);
+    db.run('UPDATE jobs SET status=?, completed_at=? WHERE id=?',next,next==='Completed'?Date.now():null,job.id);
     log(job.id,user,job.status+' → '+next);
   }
   const parts = id => db.all('SELECT p.name,p.quantity,u.name AS author FROM parts p JOIN users u ON u.id=p.author WHERE job=? ORDER BY p.id',id);
@@ -89,6 +89,26 @@ export function jobService(db) {
     } else reject(404,'Unknown action.');
   }
   return {
+    bulkAssign(user, b) {
+      dispatcher(user);
+      const start = dayStart(b.date);
+      if (!Array.isArray(b.ids) || !b.ids.length || b.ids.some(id => !Number.isSafeInteger(id) || id<1))
+        reject(400,'Select one or more jobs.');
+      return [...new Set(b.ids)].map(id => {
+        try {
+          db.write(() => {
+            const job = get(user,id);
+            if (job.archived || job.status!=='Unassigned' || job.start<start || job.start>=start+86400000)
+              reject(409,'Select an active, unassigned job scheduled for the chosen day.');
+            act(user,id,'assign',b);
+          });
+          return {id, ok:true};
+        } catch (err) {
+          if (!err.status) throw err;
+          return {id, ok:false, reason:err.message};
+        }
+      });
+    },
     create(user,b) { dispatcher(user); return db.write(()=>{
       const id = Number(db.run('INSERT INTO jobs(customer,address,description,priority,start,duration) VALUES(?,?,?,?,?,?)',...fields(b)).lastInsertRowid);
       log(id,user,'Job created'); return {id};

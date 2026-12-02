@@ -1,13 +1,13 @@
-# Field Service Dispatch
+# Field Service Dispatch System
 
-Checkpoint for the first six assignment requirements. It covers account roles, job creation and scheduling, parts used, and the lifecycle from Unassigned to Completed. Dispatchers can assign multiple technicians without overlapping bookings. Technicians have a My Jobs view. The server supports customer and address search, status, technician and date filters, sorting and pagination.
+This checkpoint covers the first eight assignment requirements. Dispatchers schedule jobs, assign technicians and manage the dispatch queue. Technicians track visits, record parts and complete jobs. Dispatchers can also bulk-assign jobs, download the daily dispatch sheet as CSV and view a dashboard with a 14-day completion chart.
 
 ## Run locally
 
 Use Node.js 22.13 or newer.
 
 ```sh
-DEMO_PASSWORD='choose-a-demo-password' npm start
+DEMO_PASSWORD='choose-a-demo-password' SEED_DEMO=1 npm start
 ```
 
-Open http://localhost:3000. Sign in as dispatch@demo.test or asha@demo.test with the password chosen at startup. Run npm test to verify the workflow.
+Open http://localhost:3000. Sign in as dispatch@demo.test or asha@demo.test with the password chosen at first startup. Optional demo jobs are added when the job table is empty. Run `npm test` to verify the workflow and API.
