@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 test('HTTP handler serves UI, authenticates cookies and restricts job routes',async t=>{
   process.env.DB_FILE=':memory:';
   process.env.DEMO_PASSWORD='route-test';
+  process.env.SEED_DEMO='0';
   let handler;
   t.mock.method(Server.prototype,'listen',function(){handler=this.listeners('request')[0];});
   await import('../server/app.js');
