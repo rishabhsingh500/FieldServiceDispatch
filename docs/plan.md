@@ -21,4 +21,4 @@ Commit each working step. Fill in the supplied architecture, schema, decisions a
 
 After each session, enter the actual time above and record any change to the build order, what was cut and why. The initial scope is the ten required goals.
 
-Sessions 1–5 are implemented locally. SQLite and the built-in HTTP server replaced the planned PostgreSQL and Express dependencies during setup. The workflow tests run with Node alone. Elapsed working time was not tracked. Session 6 includes seeded demo jobs and automated checks. The dispatcher dashboard was verified in a local browser after the initial startup attempt was blocked. Public deployment is pending.
+Sessions 1–5 are implemented locally. SQLite and the built-in HTTP server replaced the planned PostgreSQL and Express dependencies during setup. The workflow tests run with Node alone. Elapsed working time was not tracked. Session 6 includes seeded demo jobs and automated checks. The dispatcher dashboard was verified in a local browser after the initial startup attempt was blocked. Both demo roles were verified on Render.

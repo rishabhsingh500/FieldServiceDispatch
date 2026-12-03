@@ -5,21 +5,21 @@
 | Item | Link |
 |---|---|
 | GitHub repository | https://github.com/rishabhsingh500/FieldServiceDispatch |
-| Live application | Pending |
+| Live application | https://field-service-dispatch-rishabh.onrender.com |
 
 ## Notes for the reviewer
 
-See README.md for local setup and demo data. The automated checks passed and the dispatcher dashboard was verified in a local browser. Public deployment is pending.
+The dispatcher and technician logins were verified on the live demo. Render may take about a minute to wake after inactivity. The demo uses seeded sample data. Changes to the demo database reset when the service sleeps, restarts, or redeploys.
 
 ## Demo credentials
 
-| Role | Email | Local password |
+| Role | Email | Demo password |
 |---|---|---|
-| Dispatcher | dispatch@demo.test | dispatch-demo-local |
-| Technician | asha@demo.test | dispatch-demo-local |
-| Technician | ravi@demo.test | dispatch-demo-local |
+| Dispatcher | dispatch@demo.test | Provided separately |
+| Technician | asha@demo.test | Provided separately |
+| Technician | ravi@demo.test | Provided separately |
 
-The password above applies when using the README command on a fresh database. Set the deployed demo password in the hosting environment.
+Use the separately provided demo password on the live site. For a fresh local database, use the password set in the README command.
 
 ## Stack
 
@@ -28,7 +28,7 @@ The password above applies when using the README command on a fresh database. Se
 | Frontend | HTML, CSS, JavaScript | Simple screens with standard browser controls |
 | Backend | Node.js | Serves the UI and API with one process |
 | Database | SQLite | Local setup, durable storage and transactional scheduling |
-| Hosting | Pending | The current stack expects a persistent disk |
+| Hosting | Render Free Web Service | Runs the Node.js app with an HTTPS URL and temporary SQLite storage |
 
 ## Goal checklist
 
@@ -51,7 +51,7 @@ Actual hours were not tracked. The plan estimates 12 hours.
 
 ## What would you do next, with another 12 hours?
 
-Verify both roles in a browser from the live URL and check how search and reports behave with more jobs.
+Add durable storage to the hosted demo and check how search and reports behave with more jobs.
 
 ## What are you least happy with in this codebase, and why?
 
