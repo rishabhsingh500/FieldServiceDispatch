@@ -15,11 +15,11 @@ The dispatcher and technician logins were verified on the live demo. Render may 
 
 | Role | Email | Demo password |
 |---|---|---|
-| Dispatcher | dispatch@demo.test | Provided separately |
-| Technician | asha@demo.test | Provided separately |
-| Technician | ravi@demo.test | Provided separately |
+| Dispatcher | dispatch@demo.test | `dispatch-demo-local` |
+| Technician | asha@demo.test | `dispatch-demo-local` |
+| Technician | ravi@demo.test | `dispatch-demo-local` |
 
-Use the separately provided demo password on the live site. For a fresh local database, use the password set in the README command.
+These shared accounts are for the live demo. For a fresh local database, use the password set in the README command.
 
 ## Stack
 
