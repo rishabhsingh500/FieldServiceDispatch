@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openStore } from './store.js';
-import { jobService } from './jobs.js';
-import { dispatchService } from './queue.js';
+import { openStore } from '../server/store.js';
+import { jobService } from '../server/jobs.js';
+import { dispatchService } from '../server/dispatch.js';
 
 test('dispatcher schedules visits and assigned technician completes one', t=>{
   const db=openStore(':memory:');

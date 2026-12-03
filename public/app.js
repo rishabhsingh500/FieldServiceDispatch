@@ -90,6 +90,18 @@ async function dashboardView() {
     '<div class="split"><section><h2>By status</h2>'+breakdown(statuses)+'</section><section><h2>By technician</h2>'+breakdown(technicians)+'</section></div>'+
     '<section><h2>Completions in the last 14 days</h2><div class="chart">'+days.map(d=>'<div><time datetime="'+e(d.date)+'">'+e(d.date.slice(5))+'</time><meter min="0" max="'+max+'" value="'+d.total+'" aria-label="'+e(d.date)+' completions"></meter><span>'+d.total+'</span></div>').join('')+'</div></section>';
 }
+async function alertsView() {
+  const rows=await api('alerts');
+  app.innerHTML='<h1>Late alerts</h1><section>'+ (rows.map(j=>
+    '<article><h2>'+e(j.customer)+'</h2><p>Scheduled end '+e(local(j.start+j.duration*60000).replace('T',' '))+' IST</p><div class="row">'+
+      button('open','Open job',j.id)+button('dismiss','Dismiss',j.id+':'+j.schedule_version)+'</div></article>'
+    ).join('')||'<p>No active late alerts.</p>')+'</section>';
+}
+async function refreshAlertCount() {
+  if (!dispatcher()) return;
+  const badge=document.querySelector('#late-count');
+  if (badge) badge.textContent=(await api('alerts/count')).total;
+}
 async function detailView() {
   const j=await api('jobs/'+selected);
   const active=!j.archived, open=active && j.status!=='Completed';
@@ -110,9 +122,12 @@ async function detailView() {
 async function render() {
   if (!user) return loginView();
   account.innerHTML=e(user.name)+' '+button('logout','Sign out');
-  navigation.innerHTML=dispatcher()?button('view','Dashboard','dashboard')+button('view','Dispatch queue','jobs'):'';
+  navigation.innerHTML=dispatcher()?button('view','Dashboard','dashboard')+button('view','Dispatch queue','jobs')+
+    '<button data-act="view" data-id="alerts">Late alerts <span id="late-count" class="badge"></span></button>':'';
+  await refreshAlertCount();
   if (selected) return detailView();
   if (view==='dashboard') return dashboardView();
+  if (view==='alerts') return alertsView();
   return listView();
 }
 async function perform(action,b={}) {
@@ -138,6 +153,11 @@ async function perform(action,b={}) {
       batchResults=await api('bulk-assign',{date:b.date,tech:b.tech,ids:[...selectedJobs.keys()]});
       selectedJobs.clear();
       break;
+    case 'dismiss': {
+      const [id,version]=b.id.split(':').map(Number);
+      await api('alerts/'+id,{version});
+      break;
+    }
     case 'create': selected=(await api('jobs',b)).id; break;
     default:
       await api('jobs/'+selected+'/'+action,b);
@@ -179,4 +199,5 @@ document.addEventListener('change',ev=>{
   document.querySelector('#selection').textContent=selectedJobs.size+' selected';
   if (selectedJobs.size) document.querySelector('form[data-action="bulk"] input[name="date"]').value=date;
 });
+setInterval(()=>refreshAlertCount().catch(()=>{}),30000);
 api('me').then(u=>{user=u;view=dispatcher()?'dashboard':'jobs';return render();}).catch(err=>{loginView();if(err.status!==401)showError(err);});

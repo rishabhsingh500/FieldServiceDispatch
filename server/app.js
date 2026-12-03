@@ -3,7 +3,7 @@ import { readFileSync, mkdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { openStore, reject } from './store.js';
 import { jobService } from './jobs.js';
-import { dispatchService } from './queue.js';
+import { dispatchService } from './dispatch.js';
 import { seedDemo } from './demo.js';
 
 const path = process.env.DB_FILE || resolve('data/dispatch.sqlite');
@@ -13,7 +13,7 @@ if (!db.one('SELECT id FROM users LIMIT 1')) db.seed(process.env.DEMO_PASSWORD);
 const jobs = jobService(db);
 if (process.env.SEED_DEMO==='1' && !db.one('SELECT id FROM jobs LIMIT 1')) seedDemo(db,jobs);
 const dispatch = dispatchService(db);
-const assets = new Map([['/',['index.html','text/html']],['/app.js',['browser.js','text/javascript']],['/style.css',['style.css','text/css']]]);
+const assets = new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/style.css',['style.css','text/css']]]);
 async function body(req) {
   if (!req.headers['content-type']?.startsWith('application/json')) reject(415,'Send JSON.');
   let size=0;
@@ -35,7 +35,7 @@ async function handle(req,res) {
   if (req.method==='GET' && assets.has(route)) {
     const [file,type]=assets.get(route);
     res.setHeader('Content-Type',type+'; charset=utf-8');
-    return res.end(readFileSync(new URL('./'+file,import.meta.url)));
+    return res.end(readFileSync(new URL('../public/'+file,import.meta.url)));
   }
   const token=req.headers.cookie?.match(/(?:^|;\s*)session=([a-f0-9]{64})(?:;|$)/)?.[1] || '';
   const post=req.method==='POST';
@@ -50,9 +50,16 @@ async function handle(req,res) {
   if (post && route==='/api/logout') {
     db.logout(token); res.setHeader('Set-Cookie','session=; Max-Age=0'+cookie); return {};
   }
-  const dispatchRoute = ['/api/bulk-assign','/api/dashboard','/api/export'].includes(route);
+  const dispatchRoute = ['/api/bulk-assign','/api/dashboard','/api/export','/api/alerts','/api/alerts/count'].includes(route) ||
+    /^\/api\/alerts\/\d+$/.test(route);
   if (dispatchRoute && user.role!=='dispatcher') reject(403,'Dispatcher access required.');
   if (req.method==='GET' && route==='/api/dashboard') return dispatch.dashboard();
+  if (req.method==='GET' && route==='/api/alerts') return dispatch.alerts(false);
+  if (req.method==='GET' && route==='/api/alerts/count') return dispatch.alerts(true);
+  if (post && /^\/api\/alerts\/\d+$/.test(route)) {
+    dispatch.dismiss(Number(route.split('/').at(-1)),b.version);
+    return {};
+  }
   if (post && route==='/api/bulk-assign') return jobs.bulkAssign(user,b);
   if (req.method==='GET' && route==='/api/export') {
     const date=url.searchParams.get('date');

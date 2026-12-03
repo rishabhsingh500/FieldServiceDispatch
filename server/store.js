@@ -36,6 +36,7 @@ export function openStore(path) {
   }
   write(() => {
     const columns = all('PRAGMA table_info(jobs)').map(column => column.name);
+    if (!columns.includes('schedule_version')) db.exec('ALTER TABLE jobs ADD COLUMN schedule_version INTEGER NOT NULL DEFAULT 0');
     if (!columns.includes('completed_at')) db.exec(`
       ALTER TABLE jobs ADD COLUMN completed_at INTEGER;
       UPDATE jobs SET completed_at = (
@@ -44,6 +45,9 @@ export function openStore(path) {
       ) WHERE status='Completed';
     `);
     db.exec(`
+      CREATE TABLE IF NOT EXISTS alert_dismissals (
+        job INTEGER PRIMARY KEY REFERENCES jobs, schedule_version INTEGER NOT NULL
+      );
       CREATE INDEX IF NOT EXISTS jobs_start ON jobs(start);
       CREATE INDEX IF NOT EXISTS jobs_completed ON jobs(completed_at);
     `);

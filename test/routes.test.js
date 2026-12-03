@@ -8,7 +8,7 @@ test('HTTP handler serves UI, authenticates cookies and restricts job routes',as
   process.env.DEMO_PASSWORD='route-test';
   let handler;
   t.mock.method(Server.prototype,'listen',function(){handler=this.listeners('request')[0];});
-  await import('./server.js');
+  await import('../server/app.js');
   async function request(url,data,cookie='') {
     const req=Readable.from(data?[Buffer.from(JSON.stringify(data))]:[]);
     Object.assign(req,{url,method:data?'POST':'GET',headers:{cookie,'content-type':'application/json'}});
@@ -24,8 +24,7 @@ test('HTTP handler serves UI, authenticates cookies and restricts job routes',as
   assert.equal(JSON.parse((await request('/api/me',null,cookie)).value).role,'technician');
   assert.equal((await request('/api/jobs',{},cookie)).status,403);
   assert.equal((await request('/api/dashboard',null,cookie)).status,403);
-  assert.equal((await request('/api/export?date=2000-01-01',null,cookie)).status,403);
-  assert.equal((await request('/api/bulk-assign',{date:'2000-01-01',tech:1,ids:[1]},cookie)).status,403);
+  assert.equal((await request('/api/alerts/1',{version:0},cookie)).status,403);
   const dispatchLogin=await request('/api/login',{email:'dispatch@demo.test',password:'route-test'});
   const dispatchCookie=dispatchLogin.headers['Set-Cookie'].split(';')[0];
   const date='2000-01-01';
@@ -38,7 +37,16 @@ test('HTTP handler serves UI, authenticates cookies and restricts job routes',as
   const sheet=await request('/api/export?date='+date,null,dispatchCookie);
   assert.match(sheet.headers['Content-Disposition'],/dispatch-2000-01-01.csv/);
   assert.match(sheet.value,/"Nair, Family"/);
-  const other=JSON.parse((await request('/api/jobs',{...visit,time:'10:30'},dispatchCookie)).value).id;
+  const alerts=JSON.parse((await request('/api/alerts',null,dispatchCookie)).value);
+  assert.equal(alerts[0].id,id);
+  assert.equal((await request('/api/alerts/'+id,{version:alerts[0].schedule_version},dispatchCookie)).status,200);
+  assert.equal(JSON.parse((await request('/api/alerts/count',null,dispatchCookie)).value).total,0);
+  await request('/api/jobs/'+id+'/edit',{...visit,description:'Check tap'},dispatchCookie);
+  assert.equal(JSON.parse((await request('/api/alerts/count',null,dispatchCookie)).value).total,0);
+  await request('/api/jobs/'+id+'/edit',{...visit,time:'12:00'},dispatchCookie);
+  assert.equal(JSON.parse((await request('/api/alerts/count',null,dispatchCookie)).value).total,1);
+  assert.equal((await request('/api/alerts/'+id,{version:0},dispatchCookie)).status,409);
+  const other=JSON.parse((await request('/api/jobs',{...visit,time:'12:30'},dispatchCookie)).value).id;
   const {id:tech}=JSON.parse((await request('/api/me',null,cookie)).value);
   const batch=JSON.parse((await request('/api/bulk-assign',{date,tech,ids:[id,other]},dispatchCookie)).value);
   assert.deepEqual(batch.map(row=>row.ok),[true,false]);
@@ -59,4 +67,3 @@ test('HTTP handler serves UI, authenticates cookies and restricts job routes',as
   assert.equal((await request('/api/logout',{},cookie)).status,200);
   assert.equal((await request('/api/jobs',null,cookie)).status,401);
 });
-

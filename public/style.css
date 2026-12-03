@@ -9,6 +9,8 @@
   padding: 0 18px;
 }
 #navigation:empty { display: none; }
+.badge { background: white; color: #193a34; border-radius: 12px; padding: 0 6px; }
+.badge:empty { display: none; }
 .late { color: #9b2f22; font-weight: 650; }
 .job-row { display: flex; gap: 10px; align-items: center; }
 .job-row .job { flex: 1; }

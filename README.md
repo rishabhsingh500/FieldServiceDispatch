@@ -1,13 +1,27 @@
-# Field Service Dispatch System
+# Field Service Dispatch
 
-This checkpoint covers the first eight assignment requirements. Dispatchers schedule jobs, assign technicians and manage the dispatch queue. Technicians track visits, record parts and complete jobs. Dispatchers can also bulk-assign jobs, download the daily dispatch sheet as CSV and view a dashboard with a 14-day completion chart.
+Dispatchers schedule and assign jobs. Technicians see their assigned visits, record parts and notes, and complete jobs. The dispatcher dashboard shows job counts, recent completions and late alerts.
 
 ## Run locally
 
-Use Node.js 22.13 or newer.
+Use Node.js 22.13 or newer. From this folder run:
 
 ```sh
-DEMO_PASSWORD='choose-a-demo-password' SEED_DEMO=1 npm start
+DEMO_PASSWORD='dispatch-demo-local' SEED_DEMO=1 npm start
 ```
 
-Open http://localhost:3000. Sign in as dispatch@demo.test or asha@demo.test with the password chosen at first startup. Optional demo jobs are added when the job table is empty. Run `npm test` to verify the workflow and API.
+Open [localhost:3000](http://localhost:3000). The password sets up the demo accounts on the first run. Demo jobs are added when the jobs table is empty.
+
+| Role | Email |
+|---|---|
+| Dispatcher | dispatch@demo.test |
+| Technician | asha@demo.test |
+| Technician | ravi@demo.test |
+
+For a quick walkthrough, sign in as Dispatch, check the dashboard, then open the queue. Try bulk-assigning the two unassigned demo jobs to Asha. One overlaps an existing booking. Use the queue to download the dispatch sheet for the selected day. Sign in as the assigned technician to advance an assigned job, record a part and complete it with a note.
+
+Run `npm test` to check the API and workflow. Job times use India Standard Time.
+
+## Deployment settings
+
+Use a Node host with HTTPS and a writable, persistent disk for the SQLite file. Set `HOST=0.0.0.0`, `NODE_ENV=production`, a persistent absolute `DB_FILE` path, `DEMO_PASSWORD` and `SEED_DEMO=1`. Use the host's assigned `PORT`. The start command is `npm start`. The frontend and API use the same URL.

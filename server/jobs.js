@@ -50,7 +50,9 @@ export function jobService(db) {
     } else if (action==='edit') {
       const values = fields(b);
       for (const tech of crew(id)) clearWindow(id,tech.id,values[4],values[5]);
-      db.run('UPDATE jobs SET customer=?,address=?,description=?,priority=?,start=?,duration=? WHERE id=?',...values,id);
+      const changed = Number(job.start!==values[4] || job.duration!==values[5]);
+      db.run(`UPDATE jobs SET customer=?,address=?,description=?,priority=?,start=?,duration=?,
+        schedule_version=schedule_version+? WHERE id=?`,...values,changed,id);
     } else if (action==='assign' || action==='remove') {
       const tech = db.one("SELECT id,name FROM users WHERE role='technician' AND id=?",Number(b.tech));
       if (!tech) reject(400,'Choose a technician.');

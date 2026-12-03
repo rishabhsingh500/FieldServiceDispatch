@@ -3,6 +3,7 @@ import { DAY, dayStart, localTime } from './schedule.js';
 
 const statuses = ['Unassigned','Assigned','En Route','On Site','Completed'];
 const jobLate = "j.archived=0 AND j.status<>'Completed' AND j.start+60000*j.duration<=?";
+const matchingAlert = "NOT EXISTS (SELECT 1 FROM alert_dismissals d WHERE d.job=j.id AND d.schedule_version=j.schedule_version)";
 const order = new Map([
   ['date','j.start'],
   ['priority',"CASE j.priority WHEN 'High' THEN 1 WHEN 'Normal' THEN 2 ELSE 3 END"],
@@ -97,5 +98,21 @@ export function dispatchService(db) {
       days:Array.from({length:14},(_,i)=>({date:localTime(first+i*DAY).slice(0,10),total:daily.get(i)||0}))};
   }
 
-  return {queue,sheet,dashboard};
+  function alerts(countOnly, now=Date.now()) {
+    const filter=`FROM jobs j WHERE ${jobLate} AND ${matchingAlert}`;
+    if (countOnly) return db.one('SELECT count(*) AS total '+filter,now);
+    return db.all('SELECT j.id,j.customer,j.start,j.duration,j.schedule_version '+filter+' ORDER BY j.start,j.id',now);
+  }
+
+  function dismiss(id, version) {
+    if (!Number.isSafeInteger(version) || version<0) reject(400,'Invalid schedule version.');
+    db.write(()=>{
+      const job=db.one(`SELECT schedule_version FROM jobs j WHERE id=? AND ${jobLate}`,id,Date.now());
+      if (!job || job.schedule_version!==version) reject(409,'This alert changed. Refresh the alerts list.');
+      db.run(`INSERT INTO alert_dismissals VALUES(?,?) ON CONFLICT(job)
+        DO UPDATE SET schedule_version=excluded.schedule_version`,id,version);
+    });
+  }
+
+  return {queue,sheet,dashboard,alerts,dismiss};
 }
